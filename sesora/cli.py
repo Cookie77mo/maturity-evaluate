@@ -68,7 +68,8 @@ def _run_assessment(ctx, static_only: bool, use_workflow: bool):
               f"utility={best.get('utility', 0):.3f}", flush=True)
         pipeline.step_execute(ctx, best)
     if not ctx.stop_reason:
-        ctx.stop_reason = "budget_exhausted"
+        # 区分两种停止：三个预算真的耗尽，还是仅迭代轮次达到上限
+        ctx.stop_reason = "budget_exhausted" if not ctx.budget.available() else "iteration_cap"
     return pipeline.step_finalize(ctx)
 
 

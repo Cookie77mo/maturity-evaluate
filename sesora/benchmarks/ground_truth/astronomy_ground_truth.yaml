@@ -1,0 +1,63 @@
+# Astronomy Shop (OpenTelemetry Demo) Ground Truth（独立于评估实现维护，方案 §9.1）。
+# 部署来源：benchmarks/target_systems/astronomy_shop/deploy.sh —— open-telemetry/opentelemetry-demo
+# Helm chart，未覆盖副本数、未启用 HPA，chart 本身不含 HPA 模板。
+# status: confirmed 的条目有可复核的静态依据；pending_review 的条目未经集群实测，
+# 不参与指标计算（evaluation/metrics/detection_metrics.py），需用 kubectl / ChaosBlade 结果复核。
+# 冻结版本: v1 (2026-12-30)
+
+# --- 静态可核实：SCA-001 单副本且无 HPA ---
+- {contract_id: SCA-001, target: frontend, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务入口，Helm chart 默认 replicas=1 且无 HPA，无法水平扩展",
+   verification: "opentelemetry-demo Helm chart defaults (replicas=1, no HPA), deploy.sh 无 replica/HPA 覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: checkout, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: cart, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: payment, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: product-catalog, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: currency, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: shipping, expected_state: VIOLATED, status: confirmed,
+   rationale: "关键业务服务，Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: email, expected_state: VIOLATED, status: confirmed,
+   rationale: "Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: recommendation, expected_state: VIOLATED, status: confirmed,
+   rationale: "Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: ad, expected_state: VIOLATED, status: confirmed,
+   rationale: "Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+- {contract_id: SCA-001, target: quote, expected_state: VIOLATED, status: confirmed,
+   rationale: "Helm chart 默认 replicas=1 且无 HPA",
+   verification: "opentelemetry-demo Helm chart defaults, deploy.sh 无覆盖, 2026-12-30"}
+
+# --- 代码审查可核实：CONS-001 写操作无幂等 ---
+- {contract_id: CONS-001, target: payment, expected_state: VIOLATED, status: confirmed,
+   rationale: "charge 写操作为非幂等外部支付调用（profile write_operations 标注 idempotent: false），重试会产生重复扣款",
+   verification: "benchmarks/systems/astronomy_shop.yaml write_operations.payment.charge (idempotent: false), 2026-12-30"}
+
+# --- 待实测验证（不参与指标计算） ---
+- {contract_id: CONS-003, target: checkout, expected_state: VIOLATED, status: pending_review,
+   rationale: "place_order 多步写入（kafka + payment + cart-clear）非原子，中断可能留下有单无付/有付无单的脏数据",
+   verification: "待 ChaosBlade 中断 checkout 后核对订单/支付/购物车一致性"}
+- {contract_id: RES-001, target: frontend, expected_state: VIOLATED, status: pending_review,
+   rationale: "待验证下游调用是否缺少超时，依赖变慢时可能拖死前端",
+   verification: "待向下游注入网络延迟后观测 frontend p99 与错误率"}
+- {contract_id: RES-005, target: frontend, expected_state: VIOLATED, status: pending_review,
+   rationale: "待验证下游故障是否会击穿前端 SLO（缺舱壁/降级）",
+   verification: "待对 recommendation 注入丢包后观测 frontend SLO"}
+- {contract_id: RES-005, target: checkout, expected_state: VIOLATED, status: pending_review,
+   rationale: "待验证 email/payment 故障是否会击穿下单主链路",
+   verification: "待对 email/payment 注入丢包后观测 checkout SLO"}
+- {contract_id: DEP-002, target: frontend, expected_state: VIOLATED, status: pending_review,
+   rationale: "待确认是否处理 SIGTERM 优雅退出（滚动更新可能丢在途请求）",
+   verification: "待检查容器 stop 行为或滚动更新期间错误率"}

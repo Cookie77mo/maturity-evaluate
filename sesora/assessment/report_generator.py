@@ -90,6 +90,17 @@ def generate(ctx) -> dict:
     }
 
 
+STOP_REASON_DESC = {
+    "static_only": "仅静态分析，未执行主动实验",
+    "budget_exhausted": "实验预算耗尽（实验数 / 时间 / token 达到上限）",
+    "iteration_cap": "实验轮次达到上限（含只读观测动作，非预算耗尽）",
+    "all_resolved": "所有可验证假设均已解决",
+    "no_safe_candidates": "无满足安全约束的候选实验",
+    "no_positive_utility_action": "剩余候选实验预期收益非正",
+    "agent_declined_execution": "Agent 拒绝执行选定实验",
+}
+
+
 def to_markdown(report: dict) -> str:
     L = []
     meta = report["system_metadata"]
@@ -142,7 +153,9 @@ def to_markdown(report: dict) -> str:
                  f"| {x.get('cost_actual', 0):.0f} |")
     for a in report.get("experiment_analyses", []):
         L.append(f"\n**{a['experiment_id']}**: {a['explanation']}")
-    L.append(f"\n## 停止原因: `{report['stop_reason']}`")
+    reason = report['stop_reason']
+    reason_desc = STOP_REASON_DESC.get(reason, "")
+    L.append(f"\n## 停止原因: `{reason}`" + (f"（{reason_desc}）" if reason_desc else ""))
     b = report["budget"]
     L.append(f"\n预算使用: 实验 {b['used_experiments']}/{b['max_experiments']}, "
              f"时间 {b['used_wall_time_s']:.0f}s/{b['max_wall_time_s']}s, "

@@ -390,5 +390,6 @@ def run_loop(ctx: AssessmentContext) -> dict:
             break
         step_execute(ctx, best)
     if not ctx.stop_reason:
-        ctx.stop_reason = "budget_exhausted"
+        # 区分两种停止：三个预算真的耗尽，还是仅迭代轮次达到上限
+        ctx.stop_reason = "budget_exhausted" if not ctx.budget.available() else "iteration_cap"
     return step_finalize(ctx)
